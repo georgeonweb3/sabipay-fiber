@@ -1,0 +1,1 @@
+{"description":"Pay per WAEC/JAMB explanation over a Fiber payment channel, with a parent-set daily cap","engines":{"node":">=18"},"name":"sabipay","private":true,"scripts":{"start":"node server.js","test":"node test/run.mjs"},"version":"0.1.0"}

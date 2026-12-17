@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SabiPay — pay per explanation, not per month</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0f1410;color:#eef3ee}main{max-width:880px;margin:auto;padding:24px}
+h1{margin:.2em 0}.sub{color:#a9bda9}.card{background:#18211a;border:1px solid #2b3a2d;border-radius:14px;padding:16px;margin:12px 0}
+button{background:#37c978;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer}
+button.ghost{background:#263328;color:#eef3ee}.price{color:#37c978;font-weight:800}.ans{background:#10251a;padding:12px;border-radius:9px;margin-top:10px}
+.bar{height:12px;background:#263328;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:#37c978}
+code{color:#9fe8bb;word-break:break-all}small{color:#a9bda9}</style></head><body><main>
+<h1>SabiPay</h1><p class="sub">WAEC/JAMB worked explanations, paid per question over a Fiber payment channel.
+No monthly card subscription. A parent sets the daily cap — SabiPay cannot spend past it.</p>
+<div class="card"><b>Channel</b> <span id="chan"></span><br><br>
+<b>Daily mandate</b> <span id="cap"></span><div class="bar"><i id="bar" style="width:0%"></i></div>
+<p><button class="ghost" onclick="setCap()">Set cap…</button>
+<button class="ghost" onclick="post('/api/mandate',{revoke:true})">Revoke mandate</button>
+<button class="ghost" onclick="post('/api/reset',{})">Reset demo</button></p>
+<small id="mode"></small></div>
+<div id="list"></div>
+<div class="card"><b>Receipts</b> <small id="valid"></small><div id="receipts"></div></div>
+</main><script>
+const $=id=>document.getElementById(id);
+async function post(u,b){await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});load()}
+async function unlock(id){const r=await(await fetch('/api/unlock',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})})).json();
+ if(!r.ok)alert('Blocked: '+r.reason); load()}
+async function setCap(){const v=prompt('Daily cap (CKB)','30');if(v)post('/api/mandate',{dailyCapCkb:+v})}
+async function load(){const s=await(await fetch('/api/state')).json();
+ $('chan').textContent=s.channel.mode==='simulated'
+  ?`${s.channel.localCkb} CKB local / ${s.channel.remoteCkb} CKB tutor side (capacity ${s.channel.capacityCkb})`
+  :'live Fiber RPC '+s.channel.endpoint;
+ $('mode').textContent=s.channel.mode==='simulated'
+  ?'Demo mode: simulated channel ledger (same balance-update rules as a Fiber channel). Set FIBER_RPC to a running fnn node for live testnet payments.'
+  :'Live mode: payments go through the Fiber node JSON-RPC adapter.';
+ $('cap').textContent=`${s.mandate.spentTodayCkb} / ${s.mandate.dailyCapCkb} CKB spent today`+(s.mandate.revoked?' — REVOKED':'');
+ $('bar').style.width=Math.min(100,s.mandate.spentTodayCkb/s.mandate.dailyCapCkb*100)+'%';
+ $('list').innerHTML=s.catalogue.map(q=>`<div class="card"><span class="price">${q.priceCkb} CKB</span>
+  <small>${q.subject}</small><p>${q.q}</p>
+  ${q.unlocked?'<div class="ans">Unlocked ✓ <button class="ghost" onclick="post(\'/api/refund\',{id:\''+q.id+'\'})">Flag answer → refund</button></div>'
+  :`<button onclick="unlock('${q.id}')">Unlock explanation</button>`}</div>`).join('');
+ $('valid').textContent=s.receiptsValid?'· hash chain valid ✓':'· CHAIN INVALID ✗';
+ $('receipts').innerHTML=s.receipts.map(r=>`<p><small>#${r.seq} ${r.type} ${r.questionId||''} ${r.amountCkb} CKB ${r.reason||''}</small><br><code>${r.hash.slice(0,32)}…</code></p>`).join('')||'<small>none yet</small>';
+}load();
+</script></body></html>
